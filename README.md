@@ -40,6 +40,8 @@ temporary NFS share while testing), not on overlayfs.
 | `rust-dropbear-bridge` (`yun-tailssh-bridge`) | Tailnet TCP 22 → `127.0.0.1:22` (Dropbear); tailnet TCP 80 → WOL page |
 | USB `start.sh` / `supervise.sh` / `watchdog.sh` | Keep the bridge up; reboot the board on a crash loop |
 | USB `wol` | `etherwake` wrapper, so `ssh root@<yun> wol` works from a phone |
+| USB `blank` | Ask the awake PC to turn its monitors off until a key is pressed |
+| `scripts/blank-displays.py` | PC side of that signal. Mouse motion does not wake the panels |
 | USB `notify.sh` | Queue crash lines and push them to the LAN PC |
 | `scripts/watch-yun-alerts-host.sh` | PC listener: log + desktop notification + sound |
 
@@ -98,6 +100,32 @@ ln -sfr "$PWD/scripts/yun-alerts-host.service" ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now yun-alerts-host.service
 ```
+
+## Monitors off
+
+The same phone page can blank the displays after the PC is awake. Wake-on-LAN
+does this by itself: on resume, the PC blanks only if the NIC was the wake
+source. A key turns the panels back on. Moving the mouse does not.
+
+Both panels are DisplayPort on the NVIDIA X session. The listener holds DPMS
+off and disables the pointer devices, so a twitch in the dark does not light
+the room. A keyboard key wakes them. Buttons that belong to the mouse do not.
+
+```sh
+# .env: BLANK_LISTEN_PORT=7423 and BLANK_DISPLAYS_SCRIPT=/absolute/path/to/scripts/blank-displays.py
+ln -sfr "$PWD/scripts/blank-displays-host.service" ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now blank-displays-host.service
+```
+
+Copy `blank` onto the Yun USB stick and install it as `/usr/bin/blank`, next
+to `/usr/bin/wol`. The wake page's second button calls that. The bridge binary
+has to be rebuilt and restarted before the new button exists on the phone.
+Until then, `ssh root@<yun> blank` is the same signal.
+
+`HOST_LAN_IP` in `.env` and `yun.env` has to be an address this PC actually
+has. The listener also binds `127.0.0.1`.
+
 
 ## USB stick on the Yun
 

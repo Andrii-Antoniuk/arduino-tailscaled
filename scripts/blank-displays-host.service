@@ -1,0 +1,14 @@
+[Unit]
+Description=Blank displays on Wake-on-LAN resume or a tailnet blank signal
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+Environment=DISPLAY=:0
+ExecStart=/bin/bash -c 'set -a; . "%h/.config/arduino-tailscaled.env"; set +a; exec python3 "$BLANK_DISPLAYS_SCRIPT" listen'
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,4 +1,4 @@
-//! Tailnet TCP 22 -> local Dropbear, plus a one-button Wake-on-LAN page.
+//! Tailnet TCP 22 -> local Dropbear, plus a Wake-on-LAN / blank-monitors page.
 //!
 //! An auth key is accepted only once, on stdin, with --auth-key-stdin. It is
 //! never written by this program; the persistent state file contains the node
@@ -63,12 +63,20 @@ fn one_time_auth_key(enabled: bool) -> Result<Option<String>, Box<dyn Error>> {
     Ok(Some(key))
 }
 
-fn send_wol() -> Result<(), String> {
-    match Command::new("/usr/bin/wol").status() {
+fn run_bin(path: &str) -> Result<(), String> {
+    match Command::new(path).status() {
         Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(format!("wol exited {status}")),
-        Err(err) => Err(format!("wol failed: {err}")),
+        Ok(status) => Err(format!("{path} exited {status}")),
+        Err(err) => Err(format!("{path} failed: {err}")),
     }
+}
+
+fn send_wol() -> Result<(), String> {
+    run_bin("/usr/bin/wol")
+}
+
+fn send_blank() -> Result<(), String> {
+    run_bin("/usr/bin/blank")
 }
 
 fn request_target(head: &str) -> Option<(&str, &str)> {
@@ -140,6 +148,39 @@ where
                 }
                 Ok(Err(err)) => {
                     eprintln!("wake UI wol failed: {err}");
+                    write_http(
+                        &mut stream,
+                        "500 Internal Server Error",
+                        "text/plain; charset=utf-8",
+                        format!("{err}\n").as_bytes(),
+                    )
+                    .await
+                }
+                Err(err) => {
+                    write_http(
+                        &mut stream,
+                        "500 Internal Server Error",
+                        "text/plain; charset=utf-8",
+                        format!("{err}\n").as_bytes(),
+                    )
+                    .await
+                }
+            }
+        }
+        ("POST", "/blank") => {
+            match tokio::task::spawn_blocking(send_blank).await {
+                Ok(Ok(())) => {
+                    eprintln!("wake UI sent blank");
+                    write_http(
+                        &mut stream,
+                        "200 OK",
+                        "text/plain; charset=utf-8",
+                        b"Monitors off\n",
+                    )
+                    .await
+                }
+                Ok(Err(err)) => {
+                    eprintln!("wake UI blank failed: {err}");
                     write_http(
                         &mut stream,
                         "500 Internal Server Error",

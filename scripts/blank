@@ -1,0 +1,18 @@
+#!/bin/sh
+# Ask the awake LAN PC to blank its monitors. A key there turns them back on.
+# Phone: the wake page, or `ssh root@<yun> blank`.
+# busybox nc has no timeout; background + kill so a down PC cannot hang us.
+. "$(dirname "$0")/usb-env.sh"
+: "${HOST_LAN_IP:?set HOST_LAN_IP in yun.env}"
+: "${BLANK_LISTEN_PORT:=7423}"
+
+printf 'blank\n' | nc "$HOST_LAN_IP" "$BLANK_LISTEN_PORT" &
+pid=$!
+sleep 2
+if kill -0 "$pid" 2>/dev/null; then
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  echo "blank: no answer from $HOST_LAN_IP:$BLANK_LISTEN_PORT" >&2
+  exit 1
+fi
+wait "$pid"
