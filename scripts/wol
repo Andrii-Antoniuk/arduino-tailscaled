@@ -4,4 +4,7 @@
 . "$(dirname "$0")/usb-env.sh"
 : "${WOL_IFACE:?set WOL_IFACE in yun.env}"
 : "${WOL_MAC:?set WOL_MAC in yun.env}"
-exec etherwake -i "$WOL_IFACE" "$WOL_MAC"
+# Unicast plus broadcast: after the PC has been off a while, the switch forgets
+# its MAC, and a unicast frame may not reach the port.
+etherwake -i "$WOL_IFACE" "$WOL_MAC"
+exec etherwake -b -i "$WOL_IFACE" "$WOL_MAC"
